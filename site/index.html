@@ -953,7 +953,7 @@
         </div>
         <pre id="install-cmd"><span class="term-line" style="--line-i:0"><span class="prompt" aria-hidden="true">$</span> git clone https://github.com/jeremysball/hearth.git</span><span class="term-line" style="--line-i:1"><span class="prompt" aria-hidden="true">$</span> cd hearth</span><span class="term-line" style="--line-i:2"><span class="prompt" aria-hidden="true">$</span> cp -n .env.example .env</span><span class="term-line" style="--line-i:3"><span class="prompt" aria-hidden="true">$</span> mkdir -p certs hearth-data</span></pre>
       </div>
-      <p class="install-caption">These commands prepare a fresh checkout. Before starting Docker Compose, set TS_AUTHKEY, PEPPER, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env. Check data directory permissions and your HTTPS configuration.</p>
+      <p class="install-caption">These commands prepare a fresh checkout. Before starting Docker Compose, set TS_AUTHKEY, PEPPER, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env. For a fresh install, set DB_PATH=/app/data/hearth.db. Check that Hearth can write to ./hearth-data and configure HTTPS before use.</p>
       <p class="install-caption"><a style="color:inherit" href="https://github.com/jeremysball/hearth#install-and-run">Read the setup guide</a> and <a style="color:inherit" href="https://github.com/jeremysball/hearth/blob/main/docker-compose.yml">review the services and mounts</a> before starting the stack.</p>
     </div>
   </section>
