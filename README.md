@@ -43,37 +43,45 @@ Hearth covers the day without asking you to learn a new system. Every entry live
 
 ## Install and Run
 
-Hearth runs in two ways. Most families run the Docker stack on a home server. Developers and single-machine users can run the Go binary directly. Both paths need the same secrets.
+Run Hearth on a machine you control. The Compose setup needs Docker, a Tailscale account and a host with `/dev/net/tun`. You can also run the Go binary directly. Both need a token pepper and Web Push keys.
 
-### Docker and Tailscale, the recommended path
+### Docker and Tailscale
 
-This is the setup I use at home. `docker-compose.yml` runs three containers. Tailscale joins your tailnet as `hearth`, the app shares its network namespace, and Watchtower polls GHCR every 60 seconds and recreates the app container when a new `:latest` image appears. Only devices on your tailnet can reach the app. Tailscale handles TLS.
+[Compose](docker-compose.yml) runs four services. The app shares Tailscale’s network. Watchtower checks for app updates every minute. The watchdog restarts the app if it loses its connection to the Tailscale container or becomes unhealthy. Both helpers have access to the host Docker socket.
+
+For a fresh install, prepare the checkout first.
 
 ```bash
 git clone https://github.com/jeremysball/hearth.git
 cd hearth
-
-# Create a Tailscale auth key at https://login.tailscale.com/admin/settings/keys
-cp .env.example .env
-# Open .env and set TS_AUTHKEY, PEPPER, and the three VAPID values (see below)
-
-sudo docker compose pull
-sudo docker compose up -d
+cp -n .env.example .env
+mkdir -p certs hearth-data
 ```
 
-The app comes up at `https://hearth.<your-tailnet>.ts.net:8443`. Every merge to `main` builds a fresh image in `.github/workflows/build.yml` and the host picks it up within about a minute. The app is unreachable for about 2 to 5 seconds while Watchtower recreates the container.
+Edit `.env` before starting the stack.
 
-To roll back, pin the `app` image in `docker-compose.yml` to a specific `:sha-<hash>` tag, find the hash in [GHCR package versions](https://github.com/jeremysball/hearth/pkgs/container/hearth), then run `sudo docker compose up -d`. Watchtower ignores any tag that is not `:latest`.
+1. Set `TS_AUTHKEY` to a [Tailscale auth key](https://login.tailscale.com/admin/settings/keys). Use `COMPOSE_PROJECT_NAME=hearth` for a new checkout so the watchdog targets the same project. Keep the existing project name on upgrades.
+2. Add [PEPPER](#token-pepper-required), [VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT](#vapid-keys-required). The included VAPID generator needs Go. Keep these values private and back them up.
+3. Replace `DB_PATH=hearth.db` with `DB_PATH=/app/data/hearth.db`. The app writes there as the container’s unprivileged `hearth` user. Give that user write access to `./hearth-data` on the host. **On upgrades, locate and back up the existing database first.** Changing this setting alone will not move it.
+4. For HTTPS, put a certificate for the node’s DNS name and its private key in `./certs`. Make them readable by the app. Set the container paths, for example `CERT_FILE=/app/certs/hearth.crt` and `KEY_FILE=/app/certs/hearth.key`. The supplied Tailscale service does not terminate TLS. Leaving both paths empty serves plain HTTP.
 
-Why this instead of `build: .` on the host. Building on the host needs the full Go toolchain on that machine, a checked-out copy of the source, and a manual SSH and rebuild for each update. The GHCR and Watchtower pattern moves the build to CI. CI builds once in a clean environment on every merge to `main` and publishes the finished image. The host only pulls. That keeps deploys to a single step, merge to `main`, and it makes rollback trivial because the old image already exists in GHCR.
+```bash
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker compose ps
+```
+
+With TLS enabled and the default port, open `https://<node-name>.<tailnet>.ts.net:8443` from a device on your tailnet. Use the node’s actual DNS name. Verify that the database appears under `./hearth-data` before entering family data.
+
+To pin a build, choose a `sha-<hash>` tag from [GHCR package versions](https://github.com/jeremysball/hearth/pkgs/container/hearth), set the app image to that tag in Compose and run `sudo docker compose up -d`. Check database compatibility before rolling back.
 
 ### Without Docker
 
 You need Go 1.26.4, the version pinned in `go.mod` with `toolchain go1.26.4`, and Node 22 or newer, as declared in `package.json`. Vite bundles the frontend into `dist`, then Go embeds it at build time so the binary is self contained.
 
 ```bash
-# one time
-npm install
+# Export PEPPER, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT first.
+npm ci
 
 # rebuild the frontend and embed it into Go
 npm run build            # vite build + scripts/patch-sw.mjs
@@ -141,7 +149,7 @@ All settings come from environment variables or a `.env` file in the working dir
 | `HOST` | `0.0.0.0` | Listen address. `0.0.0.0` binds every interface, so a host with both a tailnet and a LAN will be reachable from the LAN as well. Set this to your Tailscale IP, find it with `tailscale ip -4`, to limit access to the tailnet. |
 | `PORT` | `8443` | Listen port. |
 | `CERT_FILE` | *(empty)* | TLS certificate path. |
-| `KEY_FILE` | *(empty)* | TLS private key path. Set both `CERT_FILE` and `KEY_FILE` to enable TLS. Leave them empty for plain HTTP, the Docker setup terminates TLS at Tailscale. |
+| `KEY_FILE` | *(empty)* | TLS private key path. Set both `CERT_FILE` and `KEY_FILE` to enable TLS. Leave both empty for plain HTTP. |
 | `DB_PATH` | `hearth.db` | SQLite path. Relative to the working directory. |
 | `STATIC_DIR` | *(empty)* | Empty serves the frontend embedded in the binary. Set to `.` to serve files live from disk during development so edits appear on refresh without rebuilding Go. Never set this in a Docker `.env`, the image ships with no on disk frontend. |
 | `DEV_MODE` | `false` | Never enable in production. Skips the ten tap unlock and auto enables developer mode on every device. Also adds extra buttons to onboarding, described below. |
@@ -190,7 +198,7 @@ hearth/
 ├── dist/              # Vite output, gitignored except .gitkeep so go build works on fresh checkout
 ├── assets.go          # //go:embed all:dist then fs.Sub to expose StaticFS
 ├── Dockerfile         # Multi stage: npm build then go build
-└── docker-compose.yml # App plus Tailscale sidecar and Watchtower
+└── docker-compose.yml # App, Tailscale, Watchtower and watchdog
 ```
 
 One family is one baby, any number of caregivers, and shared entries and settings, all keyed by `family_id`. The Go server owns the API, family-scoped isolation, and real time sync over Server Sent Events. The frontend keeps state in `localStorage` through `store.js` and syncs to the server when online. Views are functions that return HTML strings injected into `#view`, routed by `router.go` and `router.refresh`. User events flow through a single delegated click handler dispatched on `data-action="verb:noun"`. Bottom sheets use `sheet.open` from `ui.js`.

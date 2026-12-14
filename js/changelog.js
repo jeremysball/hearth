@@ -2,6 +2,12 @@ import { esc } from './ui.js';
 
 export const CHANGELOG = [
   {
+    date: '2026-12-13',
+    version: '2026-12-13',
+    features: [],
+    fixes: ['The setup page now copies the commands without the dollar signs.']
+  },
+  {
     date: '2026-08-16',
     version: '2026-08-16',
     features: [

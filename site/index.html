@@ -702,7 +702,7 @@
   }
 
   .terminal.is-visible .term-line {
-    max-width: 100%;
+    max-width: 64ch;
     transition: max-width 350ms steps(52, end);
     transition-delay: calc(var(--line-i, 0) * 350ms);
   }
@@ -724,6 +724,7 @@
   .terminal .comment { color: var(--night-comment); }
 
   .install-caption {
+    overflow-wrap:anywhere;
     color: var(--night-muted);
     max-width: 500px;
     margin: 24px 0 0;
@@ -819,7 +820,7 @@
     .wrap { padding: 0 22px; }
     .ledger { grid-template-columns: 1fr; }
     .pitch h2 { font-size: clamp(31px, 9.2vw, 36px); }
-    .term-line { width: auto; }
+    .term-line { width: max-content; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -948,11 +949,12 @@
       <div class="terminal">
         <div class="terminal-bar">
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-          <button class="copy-btn" type="button" aria-label="Copy install commands">copy</button>
+          <button class="copy-btn" type="button" aria-label="Copy setup commands">copy</button>
         </div>
-        <pre id="install-cmd"><span class="term-line" style="--line-i:0"><span class="comment"># Tailscale auth key: https://login.tailscale.com/admin/settings/keys</span></span><span class="term-line" style="--line-i:1"><span class="prompt">$</span> git clone https://github.com/jeremysball/hearth.git</span><span class="term-line" style="--line-i:2"><span class="prompt">$</span> cd hearth</span><span class="term-line" style="--line-i:3"><span class="prompt">$</span> cp .env.example .env</span><span class="term-line" style="--line-i:4"><span class="comment"># fill in TS_AUTHKEY, CERT_FILE, and KEY_FILE</span></span><span class="term-line" style="--line-i:5"><span class="prompt">$</span> sudo docker compose up -d</span></pre>
+        <pre id="install-cmd"><span class="term-line" style="--line-i:0"><span class="prompt" aria-hidden="true">$</span> git clone https://github.com/jeremysball/hearth.git</span><span class="term-line" style="--line-i:1"><span class="prompt" aria-hidden="true">$</span> cd hearth</span><span class="term-line" style="--line-i:2"><span class="prompt" aria-hidden="true">$</span> cp -n .env.example .env</span><span class="term-line" style="--line-i:3"><span class="prompt" aria-hidden="true">$</span> mkdir -p certs hearth-data</span></pre>
       </div>
-      <p class="install-caption">Runs behind Tailscale: only devices on your tailnet can reach it. No exposed ports, no reverse proxy to configure.</p>
+      <p class="install-caption">These commands prepare a fresh checkout. Before starting Docker Compose, set TS_AUTHKEY, PEPPER, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env. Check data directory permissions and your HTTPS configuration.</p>
+      <p class="install-caption"><a style="color:inherit" href="https://github.com/jeremysball/hearth#install-and-run">Read the setup guide</a> and <a style="color:inherit" href="https://github.com/jeremysball/hearth/blob/main/docker-compose.yml">review the services and mounts</a> before starting the stack.</p>
     </div>
   </section>
 
@@ -1105,7 +1107,10 @@
       var cmd = document.getElementById('install-cmd');
       if (btn && cmd && navigator.clipboard) {
         btn.addEventListener('click', function () {
-          navigator.clipboard.writeText(cmd.innerText.trim()).then(function () {
+          var commands = Array.from(cmd.querySelectorAll('.term-line'), function (line) {
+            return line.textContent.replace(/^\$\s*/, '');
+          }).join('\n');
+          navigator.clipboard.writeText(commands).then(function () {
             btn.textContent = 'copied';
             setTimeout(function () { btn.textContent = 'copy'; }, 1200);
           });
