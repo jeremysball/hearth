@@ -1,5 +1,5 @@
 // Hearth PWA service worker
-const VERSION = 'hearth-2026-12-14T02:30Z'; // Must match <meta name="version"> in index.html
+const VERSION = 'hearth-2026-12-14T02:36Z'; // Must match <meta name="version"> in index.html
 const SHELL = [
   './',
   './index.html',

@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mkdir -p site/screenshots site/videos
-cp icons/icon-512.png site/icon.png
+cp public/icons/icon-512.png site/icon.png
 cp screenshots/readme-hero-light.png site/screenshots/readme-hero-light.png
 cp screenshots/readme-hero-dark.png site/screenshots/readme-hero-dark.png
 cp videos/showcase-day.webm site/videos/showcase-day.webm
